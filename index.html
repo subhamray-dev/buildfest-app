@@ -1,78 +1,85 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BUILDFEST 2026 Prototype</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Study Notes Summarizer & MCQ Generator</title>
   <style>
-    body {
-      font-family: system-ui, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-      margin: 0;
-    }
-    .card {
-      background: #1e293b;
-      padding: 2rem;
-      border-radius: 12px;
-      width: 90%;
-      max-width: 520px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
-    }
-    textarea {
-      width: 100%;
-      height: 110px;
-      margin: 1rem 0;
-      padding: 0.75rem;
-      border-radius: 8px;
-      border: 1px solid #334155;
-      background: #0f172a;
-      color: #f8fafc;
-      box-sizing: border-box;
-    }
-    button {
-      background: #38bdf8;
-      color: #0f172a;
-      border: none;
-      padding: 0.7rem 1.2rem;
-      border-radius: 8px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    #output {
-      margin-top: 1rem;
-      padding: 0.75rem;
-      background: #0f172a;
-      border-radius: 8px;
-      min-height: 40px;
-      white-space: pre-wrap;
-    }
+    body { font-family: Arial, sans-serif; max-width: 750px; margin: 40px auto; padding: 0 20px; background: #f4f6f9; color: #222; }
+    .container { background: #fff; padding: 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    label { display: block; font-weight: bold; margin-top: 15px; margin-bottom: 5px; }
+    input, textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+    button { margin-top: 18px; width: 100%; padding: 12px; background: #1a73e8; color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; }
+    button:hover { background: #1557b0; }
+    #output { margin-top: 20px; padding: 15px; background: #f8f9fa; border-left: 4px solid #1a73e8; white-space: pre-wrap; line-height: 1.5; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h2>BUILDFEST 2026 — ByteCraft Prototype</h2>
-    <p>Paste your study notes below to test the interface:</p>
-    <textarea id="input" placeholder="Enter topic or notes here..."></textarea>
-    <button onclick="runDemo()">Process Input</button>
-    <div id="output">Output will appear here...</div>
+
+  <div class="container">
+    <h1>AI Study Notes Summarizer & MCQ Generator</h1>
+    <p>Paste your lecture notes below to generate a quick revision summary and 5 practice MCQs.</p>
+
+    <label for="apiKey">Gemini API Key:</label>
+    <input type="password" id="apiKey" placeholder="Paste your Gemini API key here">
+
+    <label for="notesInput">Study Notes:</label>
+    <textarea id="notesInput" rows="8" placeholder="Paste a paragraph of your notes here..."></textarea>
+
+    <button id="generateBtn" onclick="generateStudyGuide()">Generate Summary & MCQs</button>
+
+    <div id="output">Your summary and MCQs will appear here...</div>
   </div>
 
   <script>
-    function runDemo() {
-      const text = document.getElementById("input").value.trim();
-      const out = document.getElementById("output");
-      if (!text) {
-        out.textContent = "Please enter some text first.";
+    async function generateStudyGuide() {
+      // 1. Read values from the HTML boxes (like scanf into variables)
+      const apiKey = document.getElementById("apiKey").value.trim();
+      const notes = document.getElementById("notesInput").value.trim();
+      const outputBox = document.getElementById("output");
+
+      // 2. Check for empty inputs (standard if-else validation)
+      if (!apiKey) {
+        outputBox.textContent = "Please paste your Gemini API key first.";
         return;
       }
-      const words = text.split(/\s+/).length;
-      out.textContent = `Ready for AI integration! Word count: ${words}\nPreview: "${text.slice(0, 120)}..."`;
+      if (!notes) {
+        outputBox.textContent = "Please paste some study notes first.";
+        return;
+      }
+
+      outputBox.textContent = "Generating summary and MCQs... please wait.";
+
+      // 3. Send the prompt + notes to Google's Gemini server
+      const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent";
+      const prompt = "You are an expert study assistant. Read these study notes and provide:\n1. A clear bullet-point summary of the key concepts.\n2. 5 Multiple Choice Questions (MCQs) with 4 options (A, B, C, D) and the correct answers listed at the end.\n\nNotes:\n" + notes;
+
+      try {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }]
+          })
+        });
+
+        const data = await response.json();
+
+        // 4. Print the AI response or any error message onto the page
+        if (!response.ok) {
+          outputBox.textContent = "API Error: " + (data.error?.message || "Check your API key and try again.");
+          return;
+        }
+
+        outputBox.textContent = data.candidates[0].content.parts[0].text;
+      } catch (error) {
+        outputBox.textContent = "Network Error: Could not connect to Gemini. Check your internet connection.";
+      }
     }
   </script>
+
 </body>
 </html>
